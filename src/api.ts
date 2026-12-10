@@ -1,5 +1,6 @@
 import type {
   AdminSummary,
+  AssistantResponse,
   CreateOrderPayload,
   Order,
   OrderStatus,
@@ -40,6 +41,12 @@ export const api = {
     requestJson<{ order: Order }>("/api/orders", {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+
+  askAssistant: (message: string) =>
+    requestJson<AssistantResponse>("/api/assistant", {
+      method: "POST",
+      body: JSON.stringify({ message }),
     }),
 
   adminLogin: (pin: string) =>

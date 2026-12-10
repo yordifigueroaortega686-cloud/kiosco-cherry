@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ShieldCheck, ShoppingCart, Store } from "lucide-react";
 import { api } from "./api";
 import { AdminPanel } from "./components/AdminPanel";
+import { AssistantWidget } from "./components/AssistantWidget";
 import { CartDrawer, type CartEntry } from "./components/CartDrawer";
 import { Storefront } from "./components/Storefront";
 import type { Order, Product } from "./shared/types";
@@ -61,11 +62,12 @@ export function App() {
     [cartItems]
   );
 
-  function addToCart(product: Product) {
+  function addToCart(product: Product, quantity = 1) {
     setCartMap((prev) => {
       const current = prev[product.id] ?? 0;
-      if (current >= product.stock) return prev;
-      return { ...prev, [product.id]: current + 1 };
+      const next = Math.min(current + quantity, product.stock);
+      if (next <= current) return prev;
+      return { ...prev, [product.id]: next };
     });
   }
 
@@ -205,6 +207,10 @@ export function App() {
         onRemove={removeFromCart}
         onOrderCompleted={handleOrderCompleted}
       />
+
+      {view === "store" && (
+        <AssistantWidget productsById={catalogIndex} onAddProduct={addToCart} />
+      )}
     </div>
   );
 }

@@ -27,6 +27,7 @@ export default defineConfig({
         name: "kiosco-cherry-db",
         id: "8c523026-1c9d-4af2-ad04-fb09b0aacbfc",
       }),
+      AI: bindings.ai(),
       APP_NAME: bindings.text("Kiosco Cherry"),
       CURRENCY_SYMBOL: bindings.text("S/"),
       ADMIN_PIN: bindings.secret(),

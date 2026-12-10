@@ -1,4 +1,5 @@
-import { Search, ShoppingBag, Plus, Minus, Sparkles } from "lucide-react";
+import { Mic, MicOff, Minus, Plus, Search, ShoppingBag, Sparkles } from "lucide-react";
+import { useVoiceInput } from "../hooks/useVoiceInput";
 import {
   CATEGORY_LABELS,
   formatCurrency,
@@ -40,6 +41,10 @@ export function Storefront({
   onAddToCart,
   onDecrementFromCart,
 }: StorefrontProps) {
+  const { supported: voiceSupported, listening, voiceError, toggleListening } = useVoiceInput(
+    (transcript) => onSearchChange(transcript)
+  );
+
   return (
     <div className="space-y-6">
       {/* Banner Kiosco Cherry */}
@@ -63,15 +68,39 @@ export function Storefront({
 
       {/* Buscador y filtros */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 sm:max-w-sm">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Buscar gomitas, chocolates, bebidas..."
-            className="w-full rounded-xl border border-rose-200 bg-white py-2.5 pr-4 pl-10 text-sm text-slate-900 shadow-xs transition outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-200"
-          />
+        <div className="flex-1 sm:max-w-sm">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder={
+                listening ? "Escuchando tu voz..." : "Buscar gomitas, chocolates, bebidas..."
+              }
+              className={`w-full rounded-xl border border-rose-200 bg-white py-2.5 pl-10 text-sm text-slate-900 shadow-xs transition outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-200 ${
+                voiceSupported ? "pr-11" : "pr-4"
+              }`}
+            />
+            {voiceSupported && (
+              <button
+                type="button"
+                onClick={toggleListening}
+                title={listening ? "Detener búsqueda por voz" : "Buscar por voz"}
+                aria-label={listening ? "Detener búsqueda por voz" : "Buscar por voz"}
+                className={`absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1.5 transition ${
+                  listening
+                    ? "animate-pulse bg-rose-600 text-white"
+                    : "text-rose-600 hover:bg-rose-50"
+                }`}
+              >
+                {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+              </button>
+            )}
+          </div>
+          {voiceError && (
+            <p className="mt-1 text-xs text-red-600">{voiceError}</p>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-1.5">

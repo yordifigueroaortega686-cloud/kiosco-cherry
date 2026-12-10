@@ -89,6 +89,21 @@ export interface AdminSummary {
   revenue_cents: number;
 }
 
+export interface AssistantSuggestedItem {
+  product_id: string;
+  name: string;
+  emoji: string;
+  price_cents: number;
+  stock: number;
+  quantity: number;
+}
+
+export interface AssistantResponse {
+  reply: string;
+  items: AssistantSuggestedItem[];
+  source: "workers-ai" | "catalog-fallback";
+}
+
 export const CATEGORY_LABELS: Record<ProductCategory, string> = {
   golosinas: "Golosinas",
   chocolates: "Chocolates",

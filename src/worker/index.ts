@@ -1,7 +1,10 @@
 import { Hono } from "hono";
 import {
   CATEGORY_LABELS,
+  formatCurrency,
   type AdminSummary,
+  type AssistantResponse,
+  type AssistantSuggestedItem,
   type CreateOrderPayload,
   type Order,
   type OrderItem,
@@ -205,6 +208,181 @@ app.get("/api/products", async (c) => {
 
   const result = await c.env.DB.prepare(query).bind(...params).all<Product>();
   return c.json({ products: result.results });
+});
+
+function buildFallbackAssistantReply(query: string, available: Product[]): AssistantResponse {
+  const normalized = query.toLowerCase();
+  const tokens = normalized
+    .split(/\s+/)
+    .map((t) => t.replace(/[^\p{L}\p{N}]/gu, ""))
+    .filter((t) => t.length >= 3);
+
+  const scored = available
+    .map((p) => {
+      const hay = `${p.name} ${p.description} ${p.category}`.toLowerCase();
+      let score = 0;
+      for (const tok of tokens) {
+        if (hay.includes(tok)) score += 2;
+      }
+      if (normalized.includes("dulce") && (p.category === "golosinas" || p.category === "chocolates")) {
+        score += 2;
+      }
+      if (normalized.includes("salado") && (p.category === "snacks" || p.category === "alimentos")) {
+        score += 2;
+      }
+      if ((normalized.includes("tomar") || normalized.includes("sed") || normalized.includes("bebida")) && p.category === "bebidas") {
+        score += 2;
+      }
+      if (normalized.includes("combo")) {
+        score += 1;
+      }
+      return { p, score };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score);
+
+  const picks = (scored.length > 0 ? scored.map((s) => s.p) : available).slice(0, 3);
+  const items: AssistantSuggestedItem[] = picks.map((p) => ({
+    product_id: p.id,
+    name: p.name,
+    emoji: p.emoji,
+    price_cents: p.price_cents,
+    stock: p.stock,
+    quantity: 1,
+  }));
+
+  const summaryList = items
+    .map((i) => `${i.emoji} ${i.name} (${formatCurrency(i.price_cents)})`)
+    .join(", ");
+
+  return {
+    reply:
+      items.length > 0
+        ? `Te recomiendo estas opciones con stock disponible en Kiosco Cherry: ${summaryList}. Puedes agregarlas directo al carrito.`
+        : "Por ahora no tenemos productos con stock disponible para esa solicitud.",
+    items,
+    source: "catalog-fallback",
+  };
+}
+
+function extractAssistantJson(rawText: string): { reply?: string; items?: Array<{ product_id?: string; quantity?: number }> } | null {
+  const cleaned = rawText
+    .replace(/```json\s*/gi, "")
+    .replace(/```\s*/g, "")
+    .trim();
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
+  if (start === -1 || end === -1 || end <= start) return null;
+  try {
+    return JSON.parse(cleaned.slice(start, end + 1)) as {
+      reply?: string;
+      items?: Array<{ product_id?: string; quantity?: number }>;
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Agente de IA (Cloudflare Workers AI + catálogo en D1)
+app.post("/api/assistant", async (c) => {
+  let body: { message?: string };
+  try {
+    body = await c.req.json<{ message?: string }>();
+  } catch {
+    return c.json({ error: "Cuerpo JSON inválido." }, 400);
+  }
+
+  const userMessage = typeof body.message === "string" ? body.message.trim() : "";
+  if (userMessage.length < 2 || userMessage.length > 400) {
+    return c.json({ error: "Escribe o dicta una consulta entre 2 y 400 caracteres." }, 400);
+  }
+
+  const { results: available } = await c.env.DB.prepare(
+    "SELECT * FROM products WHERE active = 1 AND stock > 0 ORDER BY category ASC, name ASC"
+  ).all<Product>();
+
+  if (available.length === 0) {
+    return c.json<AssistantResponse>({
+      reply: "En este momento no tenemos productos en stock.",
+      items: [],
+      source: "catalog-fallback",
+    });
+  }
+
+  const catalogMap = new Map(available.map((p) => [p.id, p]));
+  const catalogContext = available.map((p) => ({
+    id: p.id,
+    name: p.name,
+    category: p.category,
+    price_soles: Number((p.price_cents / 100).toFixed(2)),
+    stock: p.stock,
+    description: p.description,
+  }));
+
+  try {
+    const aiResult = (await c.env.AI.run("@cf/meta/llama-3.1-8b-instruct-fp8", {
+      messages: [
+        {
+          role: "system",
+          content:
+            "Eres Cherry Bot, asistente amigable de la tienda en línea Kiosco Cherry (moneda: soles S/). " +
+            "Responde SIEMPRE en español breve y natural. " +
+            "Usa SOLO productos del catálogo JSON provisto (respetando stock y precios exactos). " +
+            'Devuelve EXCLUSIVAMENTE un JSON válido con esta forma: {"reply":"texto corto para el cliente","items":[{"product_id":"id-exacto","quantity":1}]}. ' +
+            "Sugiere máximo 4 productos relevantes.",
+        },
+        {
+          role: "user",
+          content: `Catálogo disponible:\n${JSON.stringify(catalogContext)}\n\nPedido o pregunta del cliente:\n${userMessage}`,
+        },
+      ],
+      max_tokens: 350,
+      temperature: 0.2,
+    })) as { response?: string };
+
+    const rawText = typeof aiResult?.response === "string" ? aiResult.response : "";
+    const parsed = extractAssistantJson(rawText);
+
+    if (parsed && typeof parsed.reply === "string" && parsed.reply.trim().length > 0) {
+      const seen = new Set<string>();
+      const verifiedItems: AssistantSuggestedItem[] = [];
+      for (const item of parsed.items ?? []) {
+        if (!item?.product_id || seen.has(item.product_id)) continue;
+        const realProduct = catalogMap.get(item.product_id);
+        if (!realProduct) continue;
+        seen.add(realProduct.id);
+        const qty = Number.isInteger(item.quantity) && (item.quantity ?? 0) > 0
+          ? Math.min(item.quantity as number, realProduct.stock, 10)
+          : 1;
+        verifiedItems.push({
+          product_id: realProduct.id,
+          name: realProduct.name,
+          emoji: realProduct.emoji,
+          price_cents: realProduct.price_cents,
+          stock: realProduct.stock,
+          quantity: qty,
+        });
+      }
+
+      logEvent("info", "assistant_workers_ai_ok", {
+        suggestedCount: verifiedItems.length,
+      });
+
+      return c.json<AssistantResponse>({
+        reply: parsed.reply.trim(),
+        items: verifiedItems,
+        source: "workers-ai",
+      });
+    }
+
+    logEvent("info", "assistant_unparsed_fallback", {});
+    return c.json<AssistantResponse>(buildFallbackAssistantReply(userMessage, available));
+  } catch (err) {
+    logEvent("error", "assistant_workers_ai_error", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return c.json<AssistantResponse>(buildFallbackAssistantReply(userMessage, available));
+  }
 });
 
 // Crear pedido online + validar y descontar stock en D1
