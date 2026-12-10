@@ -45,9 +45,9 @@ Sistema web de venta en línea de golosinas y alimentos, carrito, pagos, control
    ```bash
    npx cf d1 create --name kiosco-cherry-db
    ```
-3. Aplica las migraciones en tu base D1 remota:
+3. Aplica las migraciones en tu base D1 remota (reemplazando `TU_DATABASE_ID` por el UUID que devolvió el paso anterior, sin `<` ni `>`):
    ```bash
-   npx cf d1 migrations apply <TU_DATABASE_ID>
+   npx cf d1 migrations apply TU_DATABASE_ID
    ```
 4. Configura los secretos de administración (`ADMIN_PIN` y `SESSION_SECRET`) y despliega:
    ```bash

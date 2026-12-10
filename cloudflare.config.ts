@@ -23,10 +23,9 @@ export default defineConfig({
       },
     },
     env: {
-      // Reemplaza `id` con el UUID real al crear la base con `npx cf d1 create kiosco-cherry-db`
       DB: bindings.d1({
         name: "kiosco-cherry-db",
-        id: "8b7d4c2a-6e1f-4a9b-9c3d-1e2f3a4b5c6d",
+        id: "8c523026-1c9d-4af2-ad04-fb09b0aacbfc",
       }),
       APP_NAME: bindings.text("Kiosco Cherry"),
       CURRENCY_SYMBOL: bindings.text("S/"),

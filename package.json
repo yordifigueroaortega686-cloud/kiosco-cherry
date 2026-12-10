@@ -9,8 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "db:migrate:local": "cf d1 migrations apply 8b7d4c2a-6e1f-4a9b-9c3d-1e2f3a4b5c6d --local",
-    "db:migrate:remote": "cf d1 migrations apply 8b7d4c2a-6e1f-4a9b-9c3d-1e2f3a4b5c6d",
+    "db:migrate:local": "cf d1 migrations apply 8c523026-1c9d-4af2-ad04-fb09b0aacbfc --local",
+    "db:migrate:remote": "cf d1 migrations apply 8c523026-1c9d-4af2-ad04-fb09b0aacbfc",
     "deploy": "cf deploy",
     "deploy:dry-run": "cf deploy --dry-run"
   },
