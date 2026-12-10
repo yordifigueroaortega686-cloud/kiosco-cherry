@@ -59,7 +59,9 @@ Sistema web de venta en línea de golosinas y alimentos, carrito, pagos, control
    npx wrangler secret put SESSION_SECRET --name kiosco-cherry
    ```
 
-## Subir a GitHub
+## Subir a GitHub y CI/CD automático
+
+El proyecto incluye el workflow [.github/workflows/deploy.yml](.github/workflows/deploy.yml) para validar tipos/build y desplegar automáticamente a Cloudflare al hacer `push` a `main` (agrega `CLOUDFLARE_API_TOKEN` en *Settings → Secrets and variables → Actions* de tu repo en GitHub).
 
 1. Crea un repositorio vacío en GitHub (por ejemplo `kiosco-cherry`).
 2. Conecta el remoto y sube la rama `main`:
@@ -67,3 +69,13 @@ Sistema web de venta en línea de golosinas y alimentos, carrito, pagos, control
    git remote add origin https://github.com/TU_USUARIO/kiosco-cherry.git
    git push -u origin main
    ```
+
+## DNS y Dominio propio en Cloudflare
+
+Actualmente la aplicación corre en el subdominio oficial de Cloudflare Workers:
+- Producción: `https://kiosco-cherry.yordifigueroaortega686.workers.dev`
+
+Si deseas usar un dominio propio (por ejemplo `kioscocherry.com`):
+1. Agrega tu dominio en Cloudflare y apunta sus servidores DNS (nameservers).
+2. Añade `domains: ["kioscocherry.com"]` dentro de `worker` en `cloudflare.config.ts`.
+3. Vuelve a ejecutar `npx cf deploy`.
