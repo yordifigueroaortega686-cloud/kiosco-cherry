@@ -1,0 +1,3 @@
+# Copia este archivo a .dev.vars para desarrollo local (nunca subas .dev.vars a Git)
+ADMIN_PIN=1234
+SESSION_SECRET=cambia-esta-clave-secreta-en-produccion
