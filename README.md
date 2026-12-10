@@ -49,10 +49,12 @@ Sistema web de venta en línea de golosinas y alimentos, carrito, pagos, control
    ```bash
    npx cf d1 migrations apply TU_DATABASE_ID
    ```
-4. Configura los secretos de administración (`ADMIN_PIN` y `SESSION_SECRET`) y despliega:
-   ```bash
-   npm run build
-   npx cf deploy
+4. Despliega por primera vez pasando tus secretos (`ADMIN_PIN` y `SESSION_SECRET`) con `--secrets-file` (puedes usar `.dev.vars` para pruebas o crear un archivo `.env.production` excluido de Git):
+   ```powershell
+   npx cf deploy --secrets-file .dev.vars
+   ```
+   Luego, si quieres cambiar el PIN o la clave en producción sin volver a usar archivo, usa:
+   ```powershell
    npx wrangler secret put ADMIN_PIN --name kiosco-cherry
    npx wrangler secret put SESSION_SECRET --name kiosco-cherry
    ```
